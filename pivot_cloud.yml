@@ -1,0 +1,43 @@
+name: Pivot cloud scan (demo)
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'     # every 15 min, offset from the PC's :00/:15/:30/:45 so the PC acts first. Delete to pause.
+  workflow_dispatch:
+
+concurrency:
+  group: pivot-cloud
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: requirements.txt
+      - run: pip install -r requirements.txt
+      - name: Restore pivot memory
+        uses: actions/cache@v4
+        with:
+          path: state_pc
+          key: pivot-state-${{ github.run_id }}
+          restore-keys: pivot-state-
+      - name: Pivot scan
+        env:
+          CTRADER_CLIENT_ID: ${{ secrets.CTRADER_CLIENT_ID }}
+          CTRADER_CLIENT_SECRET: ${{ secrets.CTRADER_CLIENT_SECRET }}
+          CTRADER_ACCESS_TOKEN: ${{ secrets.CTRADER_ACCESS_TOKEN }}
+          CTRADER_ACCOUNT_ID: ${{ secrets.CTRADER_ACCOUNT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          PIVOT_TAG: '[CLOUD]'
+          PIVOT_TRADE: ${{ vars.PIVOT_TRADE }}
+          PIVOT_EXIT_TP: ${{ vars.PIVOT_EXIT_TP }}
+          SPREAD_MAX_STOP_FRAC: ${{ vars.SPREAD_MAX_STOP_FRAC }}
+        run: python pivot_run.py --now
